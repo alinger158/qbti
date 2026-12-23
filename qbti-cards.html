@@ -14,10 +14,11 @@
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0}
-  body{background:#dfe4dc;color:var(--ink);font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}
+  body{background:radial-gradient(120% 90% at 50% -10%, #fbfcf4 0%, #f2f5e9 42%, #e8eddf 76%, #e2e8d8 100%);min-height:100vh;color:var(--ink);font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}
   .toolbar{
     position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:20px;
-    padding:14px 24px;background:rgba(248,250,245,.96);border-bottom:1px solid #bcc8ba;backdrop-filter:blur(12px);
+    padding:14px 24px;background:linear-gradient(180deg,rgba(250,251,244,.94),rgba(250,251,244,.66) 70%,rgba(250,251,244,0));
+    backdrop-filter:blur(10px);
   }
   .toolbar h1{margin:0;font-size:17px;letter-spacing:.04em}
   .toolbar p{margin:4px 0 0;font-size:11px;color:#607060;line-height:1.6}
@@ -25,7 +26,8 @@
   #cards{display:flex;flex-direction:column;align-items:center;gap:8mm;padding:8mm}
   .sheet{
     position:relative;width:216mm;height:154mm;flex:0 0 auto;overflow:hidden;background:var(--paper);
-    box-shadow:0 5mm 12mm rgba(27,48,34,.18);break-after:page;page-break-after:always;
+    border-radius:2.4mm;box-shadow:0 2mm 5mm rgba(38,62,44,.06),0 0 0 .3mm rgba(49,92,68,.06);
+    break-after:page;page-break-after:always;
     -webkit-print-color-adjust:exact;print-color-adjust:exact;
   }
   .sheet:last-child{break-after:auto;page-break-after:auto}
@@ -100,10 +102,10 @@
     linear-gradient(#475247,#475247) right 0 bottom 3mm/2.3mm .16mm no-repeat,
     linear-gradient(#475247,#475247) right 3mm bottom 0/.16mm 2.3mm no-repeat;
   }
-  .preview-mode{background:#e5e9e2}
+  .preview-mode{background:radial-gradient(120% 90% at 50% -10%, #fbfcf4 0%, #f2f5e9 42%, #e8eddf 76%, #e2e8d8 100%)}
   .preview-mode .toolbar{display:none}
   .preview-mode #cards{display:grid;grid-template-columns:repeat(3,max-content);justify-content:center;align-items:start;gap:6mm;padding:6mm}
-  .preview-mode .sheet{display:none;zoom:.48;box-shadow:0 2mm 5mm rgba(27,48,34,.16)}
+  .preview-mode .sheet{display:none;zoom:.48;box-shadow:0 2mm 5mm rgba(38,62,44,.06)}
   .preview-mode .sheet.preview-show{display:block}
   @media screen and (max-width:700px){
     .sheet{zoom:var(--fit,1)}
@@ -112,16 +114,17 @@
     .preview-mode .sheet{zoom:var(--fit,1)}
   }
   @page{size:216mm 154mm;margin:0}
+  @media screen{.crop{display:none}}
   @media print{
     html,body{width:216mm;margin:0;padding:0;background:transparent}
     .toolbar{display:none!important}
     #cards{display:block;padding:0;margin:0}
-    .sheet{margin:0;box-shadow:none}
+    .sheet{margin:0;box-shadow:none;border-radius:0}
   }
   @media (max-width:700px){
     .toolbar{align-items:flex-start;padding:12px 14px}
     .toolbar p{max-width:420px}
-    #cards{align-items:flex-start;overflow-x:auto}
+    #cards{padding:4mm 2mm;align-items:center;overflow-x:hidden}
   }
 </style>
 </head>
