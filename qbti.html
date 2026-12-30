@@ -212,6 +212,16 @@
   }
   .res-actions{display:flex;gap:11px;flex-wrap:wrap;margin-top:24px}
   .res-actions .btn{flex:1 1 0;min-width:0;text-align:center;padding:14px 12px}
+  .qr-save{display:flex;align-items:center;gap:16px;margin-top:22px;padding:14px 15px;border:1px dashed rgba(20,19,15,.34);border-radius:10px;background:rgba(255,255,255,.34)}
+  .qr-save canvas{width:152px;height:152px;flex:0 0 152px;display:block;image-rendering:pixelated;border-radius:3px}
+  .qr-save .t{font-size:12px;line-height:1.75;color:rgba(20,19,15,.62);min-width:0}
+  .qr-save .t b{display:block;font-size:13.5px;color:var(--ink);letter-spacing:.02em;margin-bottom:5px}
+  .qr-save .t span{display:block;word-break:break-all;font-size:10.5px;color:rgba(20,19,15,.42);margin-top:6px}
+  @media (max-width:430px){
+    .qr-save{flex-direction:column;align-items:center;text-align:center;gap:12px}
+    .qr-save canvas{width:150px;height:150px;flex:none}
+  }
+  @media (max-width:380px){ .qr-save canvas{width:128px;height:128px;flex:none} }
   details.score-note{margin-top:20px;font-size:11.5px;color:rgba(20,19,15,.62)}
   .disclaimer{margin:22px 0 0;padding-top:12px;border-top:1px dotted rgba(20,19,15,.28);font-size:11px;line-height:1.9;color:rgba(20,19,15,.52)}
   details.score-note summary{cursor:pointer;letter-spacing:.08em;color:rgba(20,19,15,.72)}
@@ -320,6 +330,14 @@
           <button class="btn" id="copyBtn">复制结果文案</button>
           <button class="btn ghost" id="againBtn">重新测一次</button>
         </div>
+        <div class="qr-save">
+          <canvas id="resQR" width="208" height="208"></canvas>
+          <div class="t">
+            <b>扫码保存这张账单</b>
+            链接里带着你这 15 道题的选择，下次打开直接出结果，也可以发给朋友。
+            <span id="resQRlink"></span>
+          </div>
+        </div>
         <p class="disclaimer">以上结果由你这 15 道题的即时选择生成，仅供娱乐与自我观察参考，不构成任何消费、理财或投资建议，也不代表对个人经济状况的评价。</p>
         <details class="score-note">
           <summary>这分数是怎么算出来的？</summary>
@@ -341,6 +359,158 @@
   var DIMS = ["S","P","I","E","F","R"];
   var LABEL = {S:"蓄水",P:"计划",I:"冲动",E:"情绪",F:"排面",R:"抗风险"};
   var ROMAN = {S:"SAVE",P:"PLAN",I:"IMPULSE",E:"EMOTION",F:"FACE",R:"RESILIENCE"};
+
+  /* ---------- 二维码（byte 模式 / 纠错 M / 版本 1-6） ---------- */
+  var QR = (function(){
+    var EXP=new Array(512), LOG=new Array(256);
+    (function(){
+      var x=1;
+      for(var i=0;i<255;i++){ EXP[i]=x; LOG[x]=i; x<<=1; if(x&0x100) x^=0x11d; }
+      for(var i=255;i<512;i++) EXP[i]=EXP[i-255];
+    })();
+    function mul(a,b){ return (a===0||b===0)?0:EXP[LOG[a]+LOG[b]]; }
+    function gen(n){
+      var g=[1];
+      for(var i=0;i<n;i++){
+        var ng=new Array(g.length+1);
+        for(var j=0;j<ng.length;j++) ng[j]=0;
+        for(var j=0;j<g.length;j++){ ng[j]^=g[j]; ng[j+1]^=mul(g[j],EXP[i]); }
+        g=ng;
+      }
+      return g;
+    }
+    function ecc(data,n){
+      var g=gen(n), res=data.concat(new Array(n).fill(0));
+      for(var i=0;i<data.length;i++){
+        var f=res[i];
+        if(f){ for(var j=0;j<g.length;j++) res[i+j]^=mul(g[j],f); }
+      }
+      return res.slice(data.length);
+    }
+    var CAP={1:16,2:28,3:44,4:64,5:86,6:108}, ECL={1:10,2:16,3:26,4:18,5:24,6:16},
+        BLK={1:1,2:1,3:1,4:2,5:2,6:4}, ALN={1:[],2:[6,18],3:[6,22],4:[6,26],5:[6,30],6:[6,34]};
+    function fmtBits(){
+      var G15=0x537, MASK=0x5412, d=0;
+      function dg(n){ var c=0; while(n){ c++; n>>>=1; } return c; }
+      while(dg(d)-dg(G15)>=0) d^=(G15<<(dg(d)-dg(G15)));
+      return d^MASK;
+    }
+    function utf8(s){
+      var o=[];
+      for(var i=0;i<s.length;i++){
+        var c=s.charCodeAt(i);
+        if(c<0x80) o.push(c);
+        else if(c<0x800){ o.push(0xc0|(c>>6),0x80|(c&63)); }
+        else { o.push(0xe0|(c>>12),0x80|((c>>6)&63),0x80|(c&63)); }
+      }
+      return o;
+    }
+    function build(v,cw){
+      var n=v*4+17, m=[], fn=[];
+      for(var i=0;i<n;i++){ m.push(new Array(n).fill(false)); fn.push(new Array(n).fill(false)); }
+      function set(r,c,d){ m[r][c]=d; fn[r][c]=true; }
+      [[0,0],[0,n-7],[n-7,0]].forEach(function(p){
+        for(var r=-1;r<=7;r++) for(var c=-1;c<=7;c++){
+          var rr=p[0]+r, cc=p[1]+c;
+          if(rr<0||rr>=n||cc<0||cc>=n) continue;
+          set(rr,cc, (r>=0&&r<=6&&c>=0&&c<=6)&&(r===0||r===6||c===0||c===6||(r>=2&&r<=4&&c>=2&&c<=4)));
+        }
+      });
+      for(var t=8;t<n-8;t++){
+        if(!fn[6][t]) set(6,t,t%2===0);
+        if(!fn[t][6]) set(t,6,t%2===0);
+      }
+      var ps=ALN[v];
+      for(var a=0;a<ps.length;a++) for(var b=0;b<ps.length;b++){
+        if(fn[ps[a]][ps[b]]) continue;
+        for(var dr=-2;dr<=2;dr++) for(var dc=-2;dc<=2;dc++)
+          set(ps[a]+dr, ps[b]+dc, Math.max(Math.abs(dr),Math.abs(dc))!==1);
+      }
+      var f=fmtBits();
+      for(var i1=0;i1<15;i1++){
+        var bit=((f>>i1)&1)===1;
+        if(i1<6) set(i1,8,bit);
+        else if(i1<8) set(i1+1,8,bit);
+        else set(n-15+i1,8,bit);
+      }
+      for(var i2=0;i2<15;i2++){
+        var b2=((f>>i2)&1)===1;
+        if(i2<8) set(8,n-i2-1,b2);
+        else if(i2<9) set(8,15-i2,b2);
+        else set(8,15-i2-1,b2);
+      }
+      set(n-8,8,true);
+      var inc=-1, row=n-1, bi=7, by=0;
+      for(var col=n-1;col>0;col-=2){
+        if(col===6) col--;
+        while(true){
+          for(var c2=0;c2<2;c2++){
+            if(!fn[row][col-c2]){
+              var dark=false;
+              if(by<cw.length) dark=((cw[by]>>>bi)&1)===1;
+              if((row+col-c2)%2===0) dark=!dark;
+              m[row][col-c2]=dark; fn[row][col-c2]=true;
+              bi--; if(bi===-1){ by++; bi=7; }
+            }
+          }
+          row+=inc;
+          if(row<0||row>=n){ row-=inc; inc=-inc; break; }
+        }
+      }
+      return {size:n, m:m};
+    }
+    function encode(text){
+      var bytes=utf8(text), v=0;
+      for(var t=1;t<=6;t++){ if(4+8+bytes.length*8<=CAP[t]*8){ v=t; break; } }
+      if(!v) return null;
+      var bits=[];
+      function push(val,len){ for(var i=len-1;i>=0;i--) bits.push((val>>i)&1); }
+      push(4,4); push(bytes.length,8);
+      bytes.forEach(function(b){ push(b,8); });
+      var cap=CAP[v]*8;
+      push(0,Math.min(4,cap-bits.length));
+      while(bits.length%8) bits.push(0);
+      var pad=true;
+      while(bits.length<cap){ push(pad?0xEC:0x11,8); pad=!pad; }
+      var cw=[];
+      for(var i=0;i<bits.length;i+=8){
+        var b=0;
+        for(var j=0;j<8;j++) b=(b<<1)|bits[i+j];
+        cw.push(b);
+      }
+      var nb=BLK[v], el=ECL[v], per=CAP[v]/nb, blocks=[];
+      for(var k=0;k<nb;k++){ var d=cw.slice(k*per,(k+1)*per); blocks.push({d:d,e:ecc(d,el)}); }
+      var fin=[];
+      for(var q=0;q<per;q++) blocks.forEach(function(bl){ fin.push(bl.d[q]); });
+      for(var q2=0;q2<el;q2++) blocks.forEach(function(bl){ fin.push(bl.e[q2]); });
+      return build(v,fin);
+    }
+    return {encode:encode};
+  })();
+
+  function drawQR(canvas, q){
+    var ctx=canvas.getContext("2d"), W=canvas.width;
+    ctx.fillStyle="#fffdf5"; ctx.fillRect(0,0,W,canvas.height);
+    if(!q) return;
+    var total=q.size+8, cell=Math.floor(W/total), off=Math.floor((W-cell*total)/2)+4*cell;
+    ctx.fillStyle="#14130f";
+    for(var r=0;r<q.size;r++) for(var c=0;c<q.size;c++)
+      if(q.m[r][c]) ctx.fillRect(off+c*cell, off+r*cell, cell, cell);
+  }
+
+  function paintResultQR(){
+    var c = document.getElementById("resQR");
+    if(!c || !state || state.answers.length !== QS.length) return;
+    var code = state.answers.map(function(v){ return "ABCD".charAt(v); }).join("");
+    var base = location.href.split("?")[0].split("#")[0];
+    var url = base + "?a=" + code;
+    var q = QR.encode(url);
+    if(!q) return;
+    drawQR(c, q);
+    var lab = document.getElementById("resQRlink");
+    if(lab) lab.textContent = url.replace(/^https?:\/\//, "");
+    try{ history.replaceState(null, "", "?a=" + code); }catch(e){}
+  }
 
   var QS = [
     { g:"压岁钱篇", tag:"SECTION 01", q:"过年收到 5000 块压岁钱，你的第一反应是？",
@@ -917,6 +1087,7 @@
     LAST = {T:T, score:score, rarity:rarity, d:d};
     show("screen-result");
     window.scrollTo({top:0, behavior:"auto"});
+    paintResultQR();
 
     animateRadar();
     countUp($("#depNum"), dep, "%", 1000);
