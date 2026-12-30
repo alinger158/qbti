@@ -33,24 +33,25 @@
   }
   .head{max-width:1080px;margin:0 auto 18px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
   h1{margin:0;font-family:var(--display);font-size:clamp(24px,4.6vw,38px);letter-spacing:.02em;line-height:1}
-  .sub{font-size:11px;letter-spacing:.16em;color:rgba(20,19,15,.55);margin-top:8px;text-transform:uppercase}
-  .head .meta{font-size:11px;color:rgba(20,19,15,.5);text-align:right;line-height:1.7}
+  .sub{font-size:12px;letter-spacing:.12em;color:rgba(20,19,15,.55);margin-top:8px;text-transform:uppercase}
+  .head .meta{font-size:12px;color:rgba(20,19,15,.5);text-align:right;line-height:1.7}
 
   .wrap{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:1.12fr .88fr;gap:22px;align-items:start}
   @media (max-width:900px){ .wrap{grid-template-columns:1fr} }
 
   .panel{border-top:1px dashed rgba(20,19,15,.3);padding-top:12px}
-  .sec{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:rgba(20,19,15,.55);margin-bottom:10px;display:flex;justify-content:space-between;gap:10px}
+  .sec{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:rgba(20,19,15,.58);margin-bottom:12px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+  .sec b{font-family:var(--display);font-size:16px;letter-spacing:.04em;color:var(--ink)}
 
-  .rows{display:flex;flex-direction:column}
-  .row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px;padding:5px 0;border-bottom:1px dotted rgba(20,19,15,.16)}
-  .row.active .no{background:var(--ink);color:var(--paper);border-color:var(--ink)}
-  .no{width:26px;height:26px;display:grid;place-items:center;font-size:10.5px;font-weight:800;border:1.2px solid rgba(20,19,15,.4)}
-  .q{font-size:11.5px;line-height:1.45;color:rgba(20,19,15,.78);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-  .row.done .q{color:rgba(20,19,15,.42)}
-  .opts{display:flex;gap:5px}
-  .opt{width:30px;height:26px;font-family:var(--mono);font-size:11.5px;font-weight:700;color:var(--ink);
-    background:transparent;border:1.2px solid rgba(20,19,15,.34);cursor:pointer;transition:.12s;padding:0}
+  .rows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .cell{border:1.2px solid rgba(20,19,15,.3);border-radius:9px;padding:8px 9px 9px;background:rgba(255,255,255,.45)}
+  .cell.active{border-color:var(--ink);box-shadow:0 0 0 2px rgba(20,19,15,.1)}
+  .no{display:inline-block;min-width:34px;text-align:center;font-family:var(--display);font-size:18px;line-height:1;padding:4px 0 3px;
+    border:1.3px solid rgba(20,19,15,.45);color:rgba(20,19,15,.8);letter-spacing:.04em}
+  .cell.done .no{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px}
+  .opt{height:46px;width:100%;font-family:var(--mono);font-size:16px;font-weight:800;color:var(--ink);border-radius:7px;
+    background:transparent;border:1.3px solid rgba(20,19,15,.4);cursor:pointer;transition:.12s;padding:0}
   .opt:hover{border-color:var(--ink);background:rgba(20,19,15,.05)}
   .opt.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 
@@ -84,12 +85,13 @@
     .full .t{font-size:11px}
   }
   @media (max-width:430px){
-    body{padding:20px 13px 32px}
-    .opt{width:26px;height:24px;font-size:11px}
-    .opts{gap:4px}
-    .q{font-size:11px}
-    .row{grid-template-columns:26px minmax(0,1fr) auto;gap:8px}
-    .no{width:24px;height:24px;font-size:10px}
+    body{padding:20px 12px 32px}
+    .rows{gap:8px}
+    .cell{padding:7px 7px 8px}
+    .no{min-width:30px;font-size:16px}
+    .opt{height:44px;font-size:15px}
+    .opts{gap:5px;margin-top:8px}
+    .hint{display:none}
   }
 </style>
 </head>
@@ -104,10 +106,10 @@
 
 <div class="wrap">
   <div class="panel">
-    <div class="sec"><span>逐题录入 · 键盘 1/2/3/4 或 A/B/C/D</span><span id="cnt">0 / 15</span></div>
+    <div class="sec"><span>三题一组 · 按纸质卡片点选</span><b id="cnt">0 / 15</b></div>
     <div class="rows" id="rows"></div>
     <div class="hint">
-      键盘：<span class="kbd">1-4</span> / <span class="kbd">A-D</span> 选答并跳下一题 ·
+      键盘（电脑）：<span class="kbd">1-4</span> / <span class="kbd">A-D</span> 选答并跳下一题 ·
       <span class="kbd">←</span> <span class="kbd">→</span> 切换题目 ·
       <span class="kbd">Backspace</span> 清空当前题
     </div>
@@ -352,24 +354,24 @@
   function buildRows(){
     rowsEl.innerHTML="";
     QS.forEach(function(item,i){
-      var row=document.createElement("div");
-      row.className="row";
-      row.dataset.i=i;
+      var cell=document.createElement("div");
+      cell.className="cell";
+      cell.dataset.i=i;
       var no=document.createElement("span"); no.className="no"; no.textContent=(i+1<10?"0":"")+(i+1);
-      var q=document.createElement("span"); q.className="q"; q.textContent=item[2];
-      var opts=document.createElement("span"); opts.className="opts";
+      var opts=document.createElement("div"); opts.className="opts";
       LETTERS.forEach(function(L,k){
         var b=document.createElement("button");
         b.type="button"; b.className="opt"; b.textContent=L;
+        b.setAttribute("aria-label","第 "+(i+1)+" 题选 "+L);
         b.addEventListener("click",function(){ setAnswer(i,k); });
         opts.appendChild(b);
       });
-      row.appendChild(no); row.appendChild(q); row.appendChild(opts);
-      row.addEventListener("click",function(e){
+      cell.appendChild(no); cell.appendChild(opts);
+      cell.addEventListener("click",function(e){
         if(e.target.classList.contains("opt")) return;
         active=i; paint();
       });
-      rowsEl.appendChild(row);
+      rowsEl.appendChild(cell);
     });
   }
 
