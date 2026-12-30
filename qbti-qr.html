@@ -93,6 +93,10 @@
     .opts{gap:5px;margin-top:8px}
     .hint{display:none}
   }
+  .rescode{text-align:center;font-size:12px;letter-spacing:.04em;color:rgba(20,19,15,.62);line-height:1.6}
+  .rescode b{font-family:var(--display);font-size:26px;color:var(--red);letter-spacing:.04em;margin:0 3px}
+  .fullcode{font-size:15px;letter-spacing:.05em;color:rgba(20,19,15,.66)}
+  .fullcode b{font-family:var(--display);font-size:44px;color:var(--red);letter-spacing:.04em;margin:0 6px}
 </style>
 </head>
 <body>
@@ -121,6 +125,7 @@
       <div class="qrbox">
         <canvas id="qr" class="empty" width="250" height="250"></canvas>
         <div class="status">已填 <b id="filled">0</b> / 15</div>
+        <div class="rescode" id="rescode">结果卡编号 —</div>
       </div>
       <div class="urlrow">
         <input id="base" type="text" value="https://alingercode.cn/qbti/index.html" spellcheck="false" />
@@ -140,6 +145,7 @@
   <button class="x" id="closeFull">关闭</button>
   <canvas id="qrBig" width="250" height="250"></canvas>
   <div class="t">扫码查看你的消费人格</div>
+  <div class="fullcode" id="fullCode"></div>
 </div>
 
 <script>
@@ -351,6 +357,193 @@
   var copyBtn=document.getElementById("copyBtn");
   var openBtn=document.getElementById("openBtn");
 
+  /* ===== 结果判定：与答题页完全一致 ===== */
+  var DIMS=["S","P","I","E","F","R"];
+  var QS_FULL = [
+    { g:"压岁钱篇", tag:"SECTION 01", q:"过年收到 5000 块压岁钱，你的第一反应是？",
+      o:[
+        {t:"秒转定期，一分不动，稳。", s:{S:3,P:1}},
+        {t:"冲那个犹豫了三个月的购物车，种草不能白种。", s:{I:3,E:2}},
+        {t:"先把花呗填平，剩下的再说。", s:{R:2,P:1,I:-1}},
+        {t:"2000 存、1000 投资自己、2000 今晚吃好的。", s:{S:2,P:2,E:1}}
+      ]},
+    { g:"压岁钱篇", tag:"SECTION 01", q:"你会给这笔钱定使用计划吗？",
+      o:[
+        {t:"做预算表，精确到个位数，还留了一列备注。", s:{P:3,S:2}},
+        {t:"心里大概有个数，执行起来看心情。", s:{P:1,I:1}},
+        {t:"计划赶不上变化，花完再复盘。", s:{I:3,P:-1}},
+        {t:"不计划，反正最后都会变成外卖。", s:{I:2,E:1,R:-1}}
+      ]},
+    { g:"压岁钱篇", tag:"SECTION 01", q:"如果这笔钱只能拿来「投资」，你投哪？",
+      o:[
+        {t:"银行定期或稳健理财，睡得着最重要。", s:{S:3,R:2}},
+        {t:"报课、考证、买书，投资大脑。", s:{P:2,S:1}},
+        {t:"演唱会门票或者游戏皮肤，投资快乐。", s:{E:3,I:2,F:1}},
+        {t:"放余额宝，随时能取才有安全感。", s:{S:1,R:1}}
+      ]},
+    { g:"日常消费篇", tag:"SECTION 02", q:"早八路上，咖啡和奶茶你怎么解决？",
+      o:[
+        {t:"9.9 的券不出我不喝，原价是智商税。", s:{S:2,P:1}},
+        {t:"每天一杯，续命是刚需不是消费。", s:{E:2,I:2,F:1}},
+        {t:"有券就囤，冰箱里三杯还没拆封。", s:{I:2,E:1}},
+        {t:"自带保温杯，白开水加枸杞。", s:{S:3,F:-1}}
+      ]},
+    { g:"日常消费篇", tag:"SECTION 02", q:"生活费到账那天，你的动作是？",
+      o:[
+        {t:"先划固定比例进「动不了」的账户。", s:{S:3,P:2}},
+        {t:"先交房租话费，剩下的按周分。", s:{P:2,R:1}},
+        {t:"随便花，月底自有天收。", s:{I:3,P:-1,R:-1}},
+        {t:"先把想买的清一遍，剩下才叫生活费。", s:{I:2,E:2}}
+      ]},
+    { g:"日常消费篇", tag:"SECTION 02", q:"记账这件事，你的状态是？",
+      o:[
+        {t:"每天记，月底复盘，Excel 里还有公式。", s:{P:3,S:1}},
+        {t:"大额会记，小额随缘。", s:{P:1}},
+        {t:"从不记，钱怎么没的至今是悬案。", s:{I:2,P:-1,R:-1}},
+        {t:"下了记账 App，连续打开过三天。", s:{P:1,I:1}}
+      ]},
+    { g:"购物心理篇", tag:"SECTION 03", q:"直播间弹出「最后 3 分钟」，你？",
+      o:[
+        {t:"手比脑子快，先付款再思考。", s:{I:3,E:1}},
+        {t:"加购物车，冷静 24 小时再决定。", s:{P:2,I:-1}},
+        {t:"凑满减，顺手加三件不知道干嘛的。", s:{I:2,P:1}},
+        {t:"划走，主播的眼泪和我无关。", s:{S:2,P:1}}
+      ]},
+    { g:"购物心理篇", tag:"SECTION 03", q:"同学群里人手一个的新玩意儿，你？",
+      o:[
+        {t:"必须拥有，不然聊天都插不上话。", s:{F:3,I:2}},
+        {t:"有点心动，先查三天评测和价格。", s:{P:2}},
+        {t:"无感，我需要了才买。", s:{S:2,F:-1}},
+        {t:"等他们玩腻了，收个二手的。", s:{S:1,P:2,F:-1}}
+      ]},
+    { g:"购物心理篇", tag:"SECTION 03", q:"买衣服时，你最看重的是？",
+      o:[
+        {t:"便宜，同款直接买三个颜色。", s:{S:2,I:1}},
+        {t:"品牌和质感，贵一点也值。", s:{F:3,E:1}},
+        {t:"百搭耐穿，一件顶五件。", s:{S:2,P:1}},
+        {t:"看眼缘，喜欢就买，不管穿几次。", s:{I:3,E:2}}
+      ]},
+    { g:"购物心理篇", tag:"SECTION 03", q:"收到一件不太满意的快递，你？",
+      o:[
+        {t:"嫌麻烦，直接塞进衣柜吃灰。", s:{I:1,P:-1,R:-1}},
+        {t:"坚决退，运费自己贴也退。", s:{P:2,S:1}},
+        {t:"凑合着用，下次长记性。", s:{R:1}},
+        {t:"挂二手平台卖掉，卖不掉就送人。", s:{P:2,S:1}}
+      ]},
+    { g:"突发状况篇", tag:"SECTION 04", q:"手机摔了要 2000 修，你余额只有 500。",
+      o:[
+        {t:"分期或者借呗先修，没手机活不了。", s:{R:-2,I:2,F:1}},
+        {t:"胶带粘一下先用着，等下个月生活费。", s:{S:2,R:1}},
+        {t:"找朋友周转，下个月立马还。", s:{R:1}},
+        {t:"先买个二手备用机顶着。", s:{P:1,S:1,R:1}}
+      ]},
+    { g:"突发状况篇", tag:"SECTION 04", q:"如果下个月生活费突然减半，你会？",
+      o:[
+        {t:"提前拉表，砍掉所有非必要开支。", s:{P:3,S:2}},
+        {t:"焦虑三天，然后慢慢适应。", s:{R:1}},
+        {t:"肯定不够花，只能找家里或者借钱。", s:{R:-2,I:1}},
+        {t:"把囤的泡面和券全翻出来，能扛。", s:{P:2,S:1}}
+      ]},
+    { g:"突发状况篇", tag:"SECTION 04", q:"你有「应急备用金」这个概念吗？",
+      o:[
+        {t:"有，够三到六个月开销，还单独开了张卡。", s:{S:3,R:3}},
+        {t:"有概念，但还没存够。", s:{S:1,R:1}},
+        {t:"没有，活在当下最重要。", s:{I:2,R:-2}},
+        {t:"有，但上个月刚被购物节吃掉了。", s:{I:2,R:-1,S:1}}
+      ]},
+    { g:"突发状况篇", tag:"SECTION 04", q:"对「超前消费」（花呗、白条、分期）的态度？",
+      o:[
+        {t:"坚决不用，有多少花多少。", s:{S:3,R:2}},
+        {t:"只真急的时候用，从不拖到最后一天。", s:{P:2,R:1}},
+        {t:"习惯了分期，反正每个月都还得上。", s:{I:3,R:-2}},
+        {t:"被利息教育过一次，现在能不用就不用。", s:{R:2,S:1}}
+      ]},
+    { g:"最后一道", tag:"SECTION 05", q:"现在白给你 1000 块，只能选一样，你要？",
+      o:[
+        {t:"存起来，当没这回事。", s:{S:3,P:1}},
+        {t:"买点一直舍不得买的，犒劳自己。", s:{E:3,I:1}},
+        {t:"请朋友吃一顿，快乐要分享。", s:{F:3,E:1}},
+        {t:"买工具、买课，让自己更值钱。", s:{P:2,S:1}}
+      ]}
+  ];
+  var RES_NAME = {
+    "TL-P":["11","券后诸葛亮"],
+    "TL-S":["12","平替鉴赏家"],
+    "TL-F":["13","精致穷·持证"],
+    "TL-R":["14","体面守门员"],
+    "TR-I":["21","首发战神"],
+    "TR-E":["22","情绪价值采购员"],
+    "TR-F":["23","排面守恒定律"],
+    "TR-R":["24","有底气的莽"],
+    "BL-S":["31","电子貔貅"],
+    "BL-P":["32","人间计算器"],
+    "BL-R":["33","风险绝缘体"],
+    "BL-F":["34","隐藏体面人"],
+    "BR-I":["41","满减特种兵"],
+    "BR-E":["42","平价快乐批发商"],
+    "BR-F":["43","暗搓搓显摆"],
+    "BR-R":["44","月底冲刺选手"],
+    "X-0":["00","一键复读机"],
+    "X-99":["99","薛定谔的钱包"]
+  };
+  var QUAD = {
+    TL:{cands:["P","S","F","R"]},
+    TR:{cands:["I","E","F","R"]},
+    BL:{cands:["S","P","R","F"]},
+    BR:{cands:["I","E","F","R"]}
+  };
+  var TEND=[];
+  QS_FULL.forEach(function(q){
+    var map={};
+    DIMS.forEach(function(d){
+      var vals=q.o.map(function(o){ return o.s[d]||0; });
+      var mean=0,maxAbs=0;
+      vals.forEach(function(v){ mean+=v; });
+      mean=mean/vals.length;
+      vals.forEach(function(v){ maxAbs=Math.max(maxAbs,Math.abs(v-mean)); });
+      if(maxAbs===0) return;
+      map[d]={mean:mean,maxAbs:maxAbs};
+    });
+    TEND.push(map);
+  });
+
+  function resultOf(ans){
+    var sum={},cnt={},score={};
+    DIMS.forEach(function(d){ sum[d]=0; cnt[d]=0; });
+    ans.forEach(function(a,qi){
+      if(a===null||a===undefined) return;
+      var o=QS_FULL[qi].o[a];
+      if(!o) return;
+      var map=TEND[qi];
+      DIMS.forEach(function(d){
+        if(!map[d]) return;
+        var v=o.s[d]||0;
+        sum[d]+=(v-map[d].mean)/map[d].maxAbs;
+        cnt[d]+=1;
+      });
+    });
+    DIMS.forEach(function(d){
+      var v=cnt[d]?50+50*(sum[d]/cnt[d]):50;
+      score[d]=Math.max(0,Math.min(100,Math.round(v)));
+    });
+    var key;
+    var allSame=ans.every(function(a){ return a===ans[0]; });
+    var balanced=DIMS.every(function(d){ return score[d]>=46&&score[d]<=54; });
+    if(allSame){ key="X-0"; }
+    else if(balanced){ key="X-99"; }
+    else{
+      var S=score.S,P=score.P,I=score.I,E=score.E,F=score.F;
+      var x=(I+E)/2-(S+P)/2;
+      var y=F-(S+P)/2;
+      var quad=x>=0?(y>=0?"TR":"BR"):(y>=0?"TL":"BL");
+      var cands=QUAD[quad].cands,best=cands[0],bestV=-1;
+      cands.forEach(function(d){ if(score[d]>bestV){ bestV=score[d]; best=d; } });
+      key=quad+"-"+best;
+    }
+    var info=RES_NAME[key]||["--","未知"];
+    return {code:info[0], name:info[1], key:key, score:score};
+  }
+
   function buildRows(){
     rowsEl.innerHTML="";
     QS.forEach(function(item,i){
@@ -394,6 +587,15 @@
     filledEl.textContent=n;
     cntEl.textContent=n+" / 15";
     tagEl.textContent = n===15 ? "已生成" : "待录入";
+    var rcEl=document.getElementById("rescode"), fcEl=document.getElementById("fullCode");
+    if(n===15){
+      var rr=resultOf(answers);
+      if(rcEl) rcEl.innerHTML="结果卡编号 <b>"+rr.code+"</b>"+rr.name;
+      if(fcEl) fcEl.innerHTML="结果卡编号 <b>"+rr.code+"</b>"+rr.name;
+    }else{
+      if(rcEl) rcEl.textContent="结果卡编号 —";
+      if(fcEl) fcEl.textContent="";
+    }
     refreshLink();
   }
 
