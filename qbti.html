@@ -983,6 +983,19 @@
     var n = new Date();
     $("#ledgerNo").textContent = "NO." + n.getFullYear() + "-" + pad(n.getMonth()+1) + pad(n.getDate());
   })();
+
+  // 二维码答案还原：?a=ABCD... 直接出结果
+  (function(){
+    var m = location.search.match(/[?&]a=([A-Da-d]{15})/) || location.hash.match(/a=([A-Da-d]{15})/);
+    if(!m) return;
+    var code = m[1].toUpperCase();
+    var arr = code.split("").map(function(c){ return "ABCD".indexOf(c); });
+    var bad = false;
+    arr.forEach(function(v, i){ if(v < 0 || v >= QS[i].o.length) bad = true; });
+    if(bad) return;
+    state = {idx:QS.length-1, answers:arr, t0:Date.now(), back:0, locked:false, elapsed:0};
+    finish();
+  })();
 })();
 </script>
 </body>
